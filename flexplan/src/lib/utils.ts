@@ -5,12 +5,41 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+/** Statute mile in kilometers (internal pace/distance storage stays metric). */
+export const KM_PER_MILE = 1.60934;
+
+export function secPerKmToSecPerMile(secondsPerKm: number): number {
+  return secondsPerKm * KM_PER_MILE;
+}
+
+export function secPerMileToSecPerKm(secondsPerMile: number): number {
+  return secondsPerMile / KM_PER_MILE;
+}
+
+export function kmToMiles(km: number): number {
+  return km / KM_PER_MILE;
+}
+
+export function milesToKm(miles: number): number {
+  return miles * KM_PER_MILE;
+}
+
+/** Display pace as min/mi (input is seconds per km). */
 export function formatPace(secondsPerKm: number): string {
   if (!Number.isFinite(secondsPerKm) || secondsPerKm <= 0) return "—";
-  const total = Math.round(secondsPerKm);
+  const total = Math.round(secPerKmToSecPerMile(secondsPerKm));
   const m = Math.floor(total / 60);
   const s = total % 60;
-  return `${m}:${s.toString().padStart(2, "0")}/km`;
+  return `${m}:${s.toString().padStart(2, "0")}/mi`;
+}
+
+/** Display run distance in miles (input is km). */
+export function formatDistance(km: number, digits = 1): string {
+  if (!Number.isFinite(km) || km <= 0) return "—";
+  const miles = kmToMiles(km);
+  const rounded =
+    miles >= 10 ? miles.toFixed(0) : miles.toFixed(digits).replace(/\.0$/, "");
+  return `${rounded} mi`;
 }
 
 export function formatDuration(minutes: number): string {

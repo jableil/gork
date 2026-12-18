@@ -4,7 +4,12 @@ import { useMemo, useState } from "react";
 import { format } from "date-fns";
 import type { PlannedWorkout } from "@/lib/types";
 import { SPORT_LABELS } from "@/lib/types";
-import { formatDuration, formatPace, parseISODate } from "@/lib/utils";
+import {
+  formatDistance,
+  formatDuration,
+  formatPace,
+  parseISODate,
+} from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
 interface SyncExportProps {
@@ -104,7 +109,7 @@ function buildChecklist(weekStart: string, workouts: PlannedWorkout[]): string {
       lines.push("  Rest / busy-day recovery");
     } else {
       lines.push(`  Duration: ${formatDuration(w.durationMin)}`);
-      if (w.distanceKm) lines.push(`  Distance: ~${w.distanceKm} km`);
+      if (w.distanceKm) lines.push(`  Distance: ~${formatDistance(w.distanceKm)}`);
       if (w.targetPaceSecPerKm) {
         lines.push(`  Target pace: ${formatPace(w.targetPaceSecPerKm)}`);
       }

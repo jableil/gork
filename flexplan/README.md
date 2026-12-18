@@ -1,6 +1,6 @@
 # FlexPlan
 
-A run-first weekly training calendar for athletes who also surf, ski, bike, row, and lift. Built for improving 10K fitness and building toward a half marathon—without locking every cardio day to running.
+A run-first weekly training calendar for athletes who also surf, ski, bike, row, and lift. Built for improving 10K fitness and building toward a half marathon—without locking every cardio day to running. Distances and paces display in **miles** (min/mi).
 
 ## What it does
 

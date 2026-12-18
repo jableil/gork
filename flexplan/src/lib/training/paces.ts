@@ -1,4 +1,5 @@
 import type { FitnessBaseline, PaceZones } from "@/lib/types";
+import { secPerMileToSecPerKm } from "@/lib/utils";
 
 /** Daniels-ish VDOT approximations from race times → training paces (sec/km). */
 export function pacesFrom10k(seconds: number): PaceZones {
@@ -103,9 +104,17 @@ export function parseRaceTime(input: string): number | undefined {
   return undefined;
 }
 
+/**
+ * Parse a pace string into seconds per km.
+ * Default assumption is min/mi (e.g. 9:30 or 9:30/mi).
+ * Pass `/km` explicitly if the value is metric.
+ */
 export function parsePacePerKm(input: string): number | undefined {
-  const trimmed = input.trim().replace(/\/km$/i, "");
-  const parts = trimmed.split(":").map((p) => Number(p));
+  const trimmed = input.trim();
+  const isKm = /\/km$/i.test(trimmed);
+  const cleaned = trimmed.replace(/\/(km|mi|mile|miles)$/i, "");
+  const parts = cleaned.split(":").map((p) => Number(p));
   if (parts.length !== 2 || parts.some((n) => Number.isNaN(n))) return undefined;
-  return parts[0] * 60 + parts[1];
+  const seconds = parts[0] * 60 + parts[1];
+  return isKm ? seconds : secPerMileToSecPerKm(seconds);
 }

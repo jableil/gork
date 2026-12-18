@@ -213,9 +213,9 @@ export function GarminImport({ baseline, onBaseline }: GarminImportProps) {
                 onChange={(e) => setTenK(e.target.value)}
               />
             </Field>
-            <Field label="Easy pace (min/km)">
+            <Field label="Easy pace (min/mi)">
               <Input
-                placeholder="5:50"
+                placeholder="9:30"
                 value={easyPace}
                 onChange={(e) => setEasyPace(e.target.value)}
               />

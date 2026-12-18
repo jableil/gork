@@ -3,7 +3,7 @@
 import type { CardioSport, PlannedWorkout, WeekPreferences } from "@/lib/types";
 import { CARDIO_SWAPS, SPORT_LABELS } from "@/lib/types";
 import { canSwapWorkout, suggestSwaps } from "@/lib/training/swaps";
-import { cn, formatDuration, formatPace } from "@/lib/utils";
+import { cn, formatDistance, formatDuration, formatPace } from "@/lib/utils";
 import { sportAccent } from "@/components/sport-styles";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -69,7 +69,7 @@ export function WorkoutPanel({
             </h2>
             <p className="mt-1 text-sm text-slate-600">
               {formatDuration(workout.durationMin)}
-              {workout.distanceKm ? ` · ~${workout.distanceKm} km` : ""}
+              {workout.distanceKm ? ` · ~${formatDistance(workout.distanceKm)}` : ""}
             </p>
           </div>
           <Button variant="ghost" size="sm" onClick={onClose}>

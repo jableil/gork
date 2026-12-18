@@ -1,4 +1,4 @@
-import { addDays, toISODate } from "@/lib/utils";
+import { addDays, milesToKm, toISODate } from "@/lib/utils";
 import type {
   FitnessBaseline,
   LiftFocus,
@@ -133,14 +133,14 @@ function findEmptyWeekday(
 }
 
 function makeLongRun(date: Date, baseline: FitnessBaseline): PlannedWorkout {
-  const distanceKm = 12;
+  const distanceKm = milesToKm(7.5);
   return {
     id: uid("w"),
     date: toISODate(date),
     kind: "run",
     title: "Long run",
     description:
-      "Steady aerobic long run. Start easy, settle into conversational pace. This is your primary endurance builder toward the half marathon — protect it when you can.",
+      "Steady aerobic long run (~7.5 mi). Start easy, settle into conversational pace. This is your primary endurance builder toward the half marathon — protect it when you can.",
     durationMin: Math.round((distanceKm * baseline.zones.easy) / 60) + 5,
     intensity: "key",
     runFocus: "long",
@@ -164,13 +164,13 @@ function makeQualityRun(
       kind: "run",
       title: "Intervals — 5×3 min",
       description:
-        "Warm up 15 min easy. 5×3 min at interval pace with 2 min jog recoveries. Cool down 10 min. Builds 10k speed without wrecking the week.",
+        "Warm up 15 min easy. 5×3 min at interval pace with 2 min jog recoveries. Cool down 10 min. Builds 10K speed without wrecking the week (~5 mi total).",
       durationMin: 50,
       intensity: "hard",
       runFocus: "intervals",
       targetPaceSecPerKm: baseline.zones.interval,
       targetHr: baseline.zones.thresholdHr,
-      distanceKm: 8,
+      distanceKm: milesToKm(5),
     };
   }
   return {
@@ -179,13 +179,13 @@ function makeQualityRun(
     kind: "run",
     title: "Tempo run",
     description:
-      "Warm up 12 min. 20–25 min continuous at threshold / comfortably hard. Cool down 10 min. Anchors 10k fitness.",
+      "Warm up 12 min. 20–25 min continuous at threshold / comfortably hard. Cool down 10 min. Anchors 10K fitness (~5 mi total).",
     durationMin: 50,
     intensity: "hard",
     runFocus: "tempo",
     targetPaceSecPerKm: baseline.zones.threshold,
     targetHr: baseline.zones.thresholdHr,
-    distanceKm: 8,
+    distanceKm: milesToKm(5),
   };
 }
 
@@ -194,15 +194,15 @@ function makeEasyRun(
   baseline: FitnessBaseline,
   recovery: boolean,
 ): PlannedWorkout {
-  const distanceKm = recovery ? 5 : 7;
+  const distanceKm = milesToKm(recovery ? 3 : 4.5);
   return {
     id: uid("w"),
     date: toISODate(date),
     kind: "run",
     title: recovery ? "Recovery jog" : "Easy run",
     description: recovery
-      ? "Very easy. If legs are heavy from lifting or life, keep it short or swap to easy bike/row."
-      : "Zone 2 aerobic run. Nose-breathing effort. This is flex-friendly if surf/ski conditions are good.",
+      ? "Very easy (~3 mi). If legs are heavy from lifting or life, keep it short or swap to easy bike/row."
+      : "Zone 2 aerobic run (~4.5 mi). Nose-breathing effort. This is flex-friendly if surf/ski conditions are good.",
     durationMin: Math.round((distanceKm * baseline.zones.easy) / 60),
     intensity: recovery ? "recovery" : "easy",
     runFocus: recovery ? "recovery" : "easy",
