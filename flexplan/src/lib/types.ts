@@ -37,7 +37,7 @@ export interface PaceZones {
 }
 
 export interface FitnessBaseline {
-  source: "sample" | "manual" | "garmin-csv";
+  source: "sample" | "manual" | "garmin-csv" | "garmin-api";
   updatedAt: string;
   recent5kSeconds?: number;
   recent10kSeconds?: number;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FitnessBaseline } from "@/lib/types";
 import {
   SAMPLE_GARMIN_CSV,
@@ -26,6 +26,8 @@ interface GarminImportProps {
 export function GarminImport({ baseline, onBaseline }: GarminImportProps) {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [configured, setConfigured] = useState<boolean | null>(null);
+  const [syncing, setSyncing] = useState(false);
   const [fiveK, setFiveK] = useState(
     baseline.recent5kSeconds ? formatRaceTime(baseline.recent5kSeconds) : "",
   );
@@ -39,6 +41,51 @@ export function GarminImport({ baseline, onBaseline }: GarminImportProps) {
   const [hardHr, setHardHr] = useState(
     baseline.avgHardHr?.toString() ?? "",
   );
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/garmin/status")
+      .then((r) => r.json())
+      .then((data: { configured?: boolean }) => {
+        if (!cancelled) setConfigured(Boolean(data.configured));
+      })
+      .catch(() => {
+        if (!cancelled) setConfigured(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function syncFromApi() {
+    setError(null);
+    setMessage(null);
+    setSyncing(true);
+    try {
+      const res = await fetch("/api/garmin/sync", { method: "POST" });
+      const data = (await res.json()) as {
+        baseline?: FitnessBaseline;
+        summary?: string;
+        usingSample?: boolean;
+        error?: string;
+      };
+      if (!res.ok) {
+        throw new Error(data.error ?? "Garmin sync failed");
+      }
+      if (!data.baseline) throw new Error("No baseline returned");
+      onBaseline(data.baseline);
+      setMessage(
+        data.usingSample
+          ? `${data.summary ?? "Sample data loaded."} Add your key in App Secrets to pull live activities.`
+          : (data.summary ?? "Synced from Garmin."),
+      );
+      setConfigured(!data.usingSample);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Garmin sync failed");
+    } finally {
+      setSyncing(false);
+    }
+  }
 
   function handleFile(file: File) {
     setError(null);
@@ -88,10 +135,8 @@ export function GarminImport({ baseline, onBaseline }: GarminImportProps) {
           Fitness baseline
         </h3>
         <p className="mt-1 text-sm text-slate-600">
-          Import a Garmin Connect activities CSV, or enter race times. We update
-          paces and heart-rate targets on this week without wiping flex swaps.
-          Use Rebuild week in Settings if you want a fresh template from the new
-          baseline.
+          Pull recent activities with your Garmin Personal API key, upload a
+          CSV, or enter race times. Paces update without wiping flex swaps.
         </p>
       </div>
 
@@ -105,23 +150,38 @@ export function GarminImport({ baseline, onBaseline }: GarminImportProps) {
           label="Easy HR"
           value={baseline.zones.easyHr ? `${baseline.zones.easyHr}` : "—"}
         />
-        <Stat
-          label="Source"
-          value={
-            baseline.source === "garmin-csv"
-              ? "Garmin CSV"
-              : baseline.source === "manual"
-                ? "Manual"
-                : "Sample"
-          }
-        />
+        <Stat label="Source" value={sourceLabel(baseline.source)} />
       </div>
 
-      <Tabs defaultValue="garmin">
+      <Tabs defaultValue="api">
         <TabsList className="w-full justify-start">
-          <TabsTrigger value="garmin">Garmin CSV</TabsTrigger>
+          <TabsTrigger value="api">Personal API</TabsTrigger>
+          <TabsTrigger value="garmin">CSV</TabsTrigger>
           <TabsTrigger value="manual">Manual</TabsTrigger>
         </TabsList>
+        <TabsContent value="api" className="space-y-3 pt-3">
+          <p className="text-sm text-slate-600">
+            Uses <code className="text-xs">GARMIN_PERSONAL_API_KEY</code> on the
+            server to pull the last ~60 days of activities and derive training
+            paces. Pull only — this does not push workouts to your watch.
+          </p>
+          <p className="text-xs text-slate-500">
+            Key status:{" "}
+            {configured === null
+              ? "checking…"
+              : configured
+                ? "configured"
+                : "not set yet — add it in App Secrets"}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" onClick={syncFromApi} disabled={syncing}>
+              {syncing ? "Syncing…" : "Sync from Garmin"}
+            </Button>
+            <Button type="button" variant="outline" onClick={loadSample}>
+              Load sample data
+            </Button>
+          </div>
+        </TabsContent>
         <TabsContent value="garmin" className="space-y-3 pt-3">
           <ol className="list-decimal space-y-1 pl-5 text-sm text-slate-600">
             <li>Open Garmin Connect on the web</li>
@@ -136,9 +196,6 @@ export function GarminImport({ baseline, onBaseline }: GarminImportProps) {
               if (file) handleFile(file);
             }}
           />
-          <Button type="button" variant="outline" onClick={loadSample}>
-            Load sample Garmin CSV
-          </Button>
         </TabsContent>
         <TabsContent value="manual" className="space-y-3 pt-3">
           <div className="grid gap-3 sm:grid-cols-2">
@@ -199,6 +256,19 @@ export function GarminImport({ baseline, onBaseline }: GarminImportProps) {
       )}
     </div>
   );
+}
+
+function sourceLabel(source: FitnessBaseline["source"]): string {
+  switch (source) {
+    case "garmin-api":
+      return "Garmin API";
+    case "garmin-csv":
+      return "Garmin CSV";
+    case "manual":
+      return "Manual";
+    default:
+      return "Sample";
+  }
 }
 
 function Stat({ label, value }: { label: string; value: string }) {

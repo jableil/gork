@@ -1,5 +1,5 @@
 import type { FitnessBaseline } from "@/lib/types";
-import { pacesFrom5k, pacesFrom10k } from "@/lib/training/paces";
+import { baselineFromActivities } from "@/lib/garmin/baseline";
 
 export interface GarminActivityRow {
   type: string;
@@ -93,94 +93,11 @@ export function parseGarminCsv(text: string): GarminImportResult {
     throw new Error("No activities found in that CSV.");
   }
 
-  const baseline = baselineFromActivities(activities);
+  const baseline = baselineFromActivities(activities, "garmin-csv");
   const runs = activities.filter((a) => /run/i.test(a.type));
   const summary = `Imported ${activities.length} activities (${runs.length} runs). Baseline updated from recent running efforts.`;
 
   return { activities, baseline, summary };
-}
-
-function baselineFromActivities(activities: GarminActivityRow[]): FitnessBaseline {
-  const runs = activities
-    .filter((a) => /run/i.test(a.type))
-    .filter((a) => a.distanceKm && a.durationSec)
-    .sort((a, b) => parseDate(b.date) - parseDate(a.date));
-
-  const easyRuns = runs.filter(
-    (a) => (a.distanceKm ?? 0) >= 3 && (a.distanceKm ?? 0) <= 12,
-  );
-  const hardCandidates = runs.filter(
-    (a) =>
-      (a.distanceKm ?? 0) >= 4.8 &&
-      (a.distanceKm ?? 0) <= 11 &&
-      a.avgPaceSecPerKm &&
-      a.avgHr &&
-      a.avgHr >= 155,
-  );
-
-  const easyPace =
-    median(easyRuns.map((a) => a.avgPaceSecPerKm!).filter(Boolean)) ??
-    median(runs.map((a) => a.avgPaceSecPerKm!).filter(Boolean)) ??
-    360;
-
-  const easyHrs = easyRuns.map((a) => a.avgHr).filter((n): n is number => !!n);
-  const hardHrs = hardCandidates
-    .map((a) => a.avgHr)
-    .filter((n): n is number => !!n);
-
-  // Detect race-like 5k / 10k
-  const fiveK = runs.find(
-    (a) => (a.distanceKm ?? 0) >= 4.9 && (a.distanceKm ?? 0) <= 5.3,
-  );
-  const tenK = runs.find(
-    (a) => (a.distanceKm ?? 0) >= 9.8 && (a.distanceKm ?? 0) <= 10.5,
-  );
-
-  let zones = tenK?.durationSec
-    ? pacesFrom10k(tenK.durationSec)
-    : fiveK?.durationSec
-      ? pacesFrom5k(fiveK.durationSec)
-      : {
-          easy: Math.round(easyPace),
-          marathon: Math.round(easyPace - 40),
-          threshold: Math.round(easyPace - 55),
-          interval: Math.round(easyPace - 75),
-        };
-
-  // Blend imported easy pace if we didn't get a race
-  if (!tenK && !fiveK) {
-    zones = {
-      easy: Math.round(easyPace),
-      marathon: Math.round(easyPace - 40),
-      threshold: Math.round(easyPace - 55),
-      interval: Math.round(easyPace - 75),
-    };
-  }
-
-  const avgEasyHr = easyHrs.length ? Math.round(median(easyHrs)!) : undefined;
-  const avgHardHr = hardHrs.length ? Math.round(median(hardHrs)!) : undefined;
-  if (avgEasyHr) zones.easyHr = avgEasyHr;
-  if (avgHardHr) zones.thresholdHr = avgHardHr;
-
-  const weekMs = 7 * 24 * 3600 * 1000;
-  const now = Date.now();
-  const recentMinutes = runs
-    .filter((a) => now - parseDate(a.date) < weekMs * 3)
-    .reduce((sum, a) => sum + (a.durationSec ?? 0) / 60, 0);
-
-  return {
-    source: "garmin-csv",
-    updatedAt: new Date().toISOString(),
-    recent5kSeconds: fiveK?.durationSec,
-    recent10kSeconds: tenK?.durationSec,
-    easyPaceSecPerKm: zones.easy,
-    thresholdPaceSecPerKm: zones.threshold,
-    avgEasyHr,
-    avgHardHr,
-    weeklyRunMinutes: Math.round(recentMinutes / 3),
-    notes: `Derived from ${runs.length} run activities in your Garmin export.`,
-    zones,
-  };
 }
 
 function parseCsv(text: string): string[][] {
@@ -254,20 +171,6 @@ function parsePaceToSec(raw?: string): number | undefined {
   const match = raw.trim().match(/(\d+):(\d{2})/);
   if (!match) return undefined;
   return Number(match[1]) * 60 + Number(match[2]);
-}
-
-function parseDate(raw: string): number {
-  const t = Date.parse(raw);
-  return Number.isNaN(t) ? 0 : t;
-}
-
-function median(values: number[]): number | undefined {
-  if (!values.length) return undefined;
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 0
-    ? (sorted[mid - 1] + sorted[mid]) / 2
-    : sorted[mid];
 }
 
 /** Tiny sample CSV for demos / tests */
