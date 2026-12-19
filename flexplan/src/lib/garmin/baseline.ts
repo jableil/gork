@@ -28,10 +28,12 @@ export function baselineFromActivities(
     median(runs.map((a) => a.avgPaceSecPerKm!).filter(Boolean)) ??
     360;
 
-  const easyHrs = easyRuns.map((a) => a.avgHr).filter((n): n is number => !!n);
-  const hardHrs = hardCandidates
-    .map((a) => a.avgHr)
-    .filter((n): n is number => !!n);
+  const { avgEasyHr, avgHardHr, oneGear } = heartRatesFromRuns(
+    runs,
+    easyRuns,
+    hardCandidates,
+    easyPace,
+  );
 
   const fiveK = runs.find(
     (a) => (a.distanceKm ?? 0) >= 4.9 && (a.distanceKm ?? 0) <= 5.3,
@@ -60,8 +62,6 @@ export function baselineFromActivities(
     };
   }
 
-  const avgEasyHr = easyHrs.length ? Math.round(median(easyHrs)!) : undefined;
-  const avgHardHr = hardHrs.length ? Math.round(median(hardHrs)!) : undefined;
   if (avgEasyHr) zones.easyHr = avgEasyHr;
   if (avgHardHr) zones.thresholdHr = avgHardHr;
 
@@ -88,9 +88,55 @@ export function baselineFromActivities(
     avgEasyHr,
     avgHardHr,
     weeklyRunMinutes: Math.round(recentMinutes / 3),
-    notes: `Derived from ${runs.length} run activities via ${sourceLabel}.`,
+    notes: oneGear
+      ? `Derived from ${runs.length} run activities via ${sourceLabel}. Recent runs clustered at one heart rate, so easy days use a lower cap than that average.`
+      : `Derived from ${runs.length} run activities via ${sourceLabel}.`,
     zones,
   };
+}
+
+function heartRatesFromRuns(
+  runs: GarminActivityRow[],
+  easyRuns: GarminActivityRow[],
+  hardCandidates: GarminActivityRow[],
+  easyPace: number,
+): { avgEasyHr?: number; avgHardHr?: number; oneGear: boolean } {
+  const withHr = runs.filter((a) => a.avgHr && a.avgPaceSecPerKm);
+  const slower = withHr.filter(
+    (a) => (a.avgPaceSecPerKm ?? 0) >= easyPace - 8,
+  );
+  const faster = withHr.filter(
+    (a) => (a.avgPaceSecPerKm ?? 0) <= easyPace - 20,
+  );
+
+  let avgEasyHr = slower.length
+    ? Math.round(median(slower.map((a) => a.avgHr!))!)
+    : easyRuns.filter((a) => a.avgHr).length
+      ? Math.round(median(easyRuns.map((a) => a.avgHr!).filter(Boolean))!)
+      : undefined;
+  let avgHardHr = faster.length
+    ? Math.round(median(faster.map((a) => a.avgHr!))!)
+    : hardCandidates.length
+      ? Math.round(median(hardCandidates.map((a) => a.avgHr!))!)
+      : undefined;
+
+  const allHrs = withHr.map((a) => a.avgHr!);
+  const spread =
+    allHrs.length >= 2 ? Math.max(...allHrs) - Math.min(...allHrs) : 0;
+  let oneGear = false;
+
+  if (avgEasyHr && avgHardHr && avgHardHr - avgEasyHr < 8) {
+    oneGear = true;
+    avgEasyHr = Math.max(110, avgHardHr - 18);
+  } else if (!avgHardHr && avgEasyHr && spread < 8) {
+    oneGear = true;
+    avgHardHr = avgEasyHr;
+    avgEasyHr = Math.max(110, avgEasyHr - 18);
+  } else if (!avgEasyHr && avgHardHr) {
+    avgEasyHr = Math.max(110, avgHardHr - 18);
+  }
+
+  return { avgEasyHr, avgHardHr, oneGear };
 }
 
 function isRunType(type: string): boolean {

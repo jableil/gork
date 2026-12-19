@@ -96,7 +96,18 @@ export function WorkoutPanel({
               />
             ) : null}
             {workout.targetHr ? (
-              <Metric label="Target HR" value={`~${workout.targetHr} bpm`} />
+              <Metric
+                label={
+                  workout.runFocus === "intervals" || workout.runFocus === "tempo"
+                    ? "Target HR"
+                    : "Easy HR cap"
+                }
+                value={
+                  workout.runFocus === "intervals" || workout.runFocus === "tempo"
+                    ? `~${workout.targetHr} bpm`
+                    : `≤ ${workout.targetHr} bpm`
+                }
+              />
             ) : null}
           </div>
         )}

@@ -113,7 +113,13 @@ function buildChecklist(weekStart: string, workouts: PlannedWorkout[]): string {
       if (w.targetPaceSecPerKm) {
         lines.push(`  Target pace: ${formatPace(w.targetPaceSecPerKm)}`);
       }
-      if (w.targetHr) lines.push(`  Target HR: ~${w.targetHr} bpm`);
+      if (w.targetHr) {
+        lines.push(
+          w.runFocus === "intervals" || w.runFocus === "tempo"
+            ? `  Target HR: ~${w.targetHr} bpm`
+            : `  Easy HR cap: ≤ ${w.targetHr} bpm`,
+        );
+      }
       if (w.swapNote) lines.push(`  Note: ${w.swapNote}`);
       if (w.exercises?.length) {
         lines.push("  Lifts:");

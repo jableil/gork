@@ -152,8 +152,8 @@ export function GarminImport({ baseline, onBaseline }: GarminImportProps) {
           value={formatPace(baseline.zones.threshold)}
         />
         <Stat
-          label="Easy HR"
-          value={baseline.zones.easyHr ? `${baseline.zones.easyHr}` : "—"}
+          label="Easy HR cap"
+          value={baseline.zones.easyHr ? `≤ ${baseline.zones.easyHr}` : "—"}
         />
         <Stat label="Source" value={sourceLabel(baseline.source)} />
       </div>
