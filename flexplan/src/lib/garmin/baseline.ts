@@ -1,4 +1,4 @@
-import type { FitnessBaseline } from "@/lib/types";
+import type { FitnessBaseline, PaceZones } from "@/lib/types";
 import { pacesFrom5k, pacesFrom10k } from "@/lib/training/paces";
 import type { GarminActivityRow } from "@/lib/garmin/parse-csv";
 
@@ -47,7 +47,7 @@ export function baselineFromActivities(
 
   // Prefer the pace you actually run easy. Only fall back to race math
   // when a recent 5K/10K looks like a real hard effort.
-  let zones = {
+  let zones: PaceZones = {
     easy: Math.round(easyPace),
     marathon: Math.round(easyPace - 40),
     threshold: Math.round(easyPace - 55),
@@ -111,9 +111,9 @@ function fastestRaceLike(
 }
 
 function blendEasyFromRace(
-  raceZones: ReturnType<typeof pacesFrom10k>,
+  raceZones: PaceZones,
   observedEasyPace: number,
-) {
+): PaceZones {
   // Keep easy close to how the athlete actually runs easy days.
   const easy = Math.round(observedEasyPace || raceZones.easy);
   return {
