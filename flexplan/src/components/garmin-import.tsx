@@ -171,7 +171,7 @@ export function GarminImport({ baseline, onBaseline }: GarminImportProps) {
               ? "checking…"
               : configured
                 ? "configured"
-                : "not set yet — add GARMIN_PERSONAL_API_KEY to flexplan/.env.local, then restart the server"}
+                : "not set yet — locally use flexplan/.env.local; for the published app, update App Secrets"}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button type="button" onClick={syncFromApi} disabled={syncing}>
