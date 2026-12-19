@@ -1,13 +1,14 @@
 import type { FitnessBaseline, PaceZones } from "@/lib/types";
 import { secPerMileToSecPerKm } from "@/lib/utils";
 
-/** Daniels-ish VDOT approximations from race times → training paces (sec/km). */
+/** Approximations from a true 10K effort → training paces (sec/km). */
 export function pacesFrom10k(seconds: number): PaceZones {
-  // Rough scaling for recreational athletes aiming half marathon.
-  const easy = seconds / 10 + 75; // ~easy offset
-  const marathon = seconds / 10 + 25;
-  const threshold = seconds / 10 - 5;
-  const interval = seconds / 10 - 25;
+  // Easy is about 45–50 sec/km (~1:15–1:20/mi) slower than 10K race pace.
+  const race = seconds / 10;
+  const easy = race + 48;
+  const marathon = race + 18;
+  const threshold = race - 4;
+  const interval = race - 18;
   return {
     easy: Math.round(easy),
     marathon: Math.round(marathon),

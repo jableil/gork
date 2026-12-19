@@ -23,9 +23,14 @@ export function baselineFromActivities(
       a.avgHr >= 155,
   );
 
+  const paced = runs
+    .map((a) => a.avgPaceSecPerKm)
+    .filter((n): n is number => !!n)
+    .sort((a, b) => a - b);
+  const slowerHalf = paced.slice(Math.floor(paced.length / 2));
   const easyPace =
+    median(slowerHalf) ??
     median(easyRuns.map((a) => a.avgPaceSecPerKm!).filter(Boolean)) ??
-    median(runs.map((a) => a.avgPaceSecPerKm!).filter(Boolean)) ??
     360;
 
   const { avgEasyHr, avgHardHr, oneGear } = heartRatesFromRuns(
@@ -35,31 +40,23 @@ export function baselineFromActivities(
     easyPace,
   );
 
-  const fiveK = runs.find(
-    (a) => (a.distanceKm ?? 0) >= 4.9 && (a.distanceKm ?? 0) <= 5.3,
-  );
-  const tenK = runs.find(
-    (a) => (a.distanceKm ?? 0) >= 9.8 && (a.distanceKm ?? 0) <= 10.5,
-  );
+  const typicalPace =
+    median(runs.map((a) => a.avgPaceSecPerKm!).filter(Boolean)) ?? easyPace;
+  const fiveK = fastestRaceLike(runs, 4.9, 5.3, typicalPace);
+  const tenK = fastestRaceLike(runs, 9.8, 10.5, typicalPace);
 
-  let zones = tenK?.durationSec
-    ? pacesFrom10k(tenK.durationSec)
-    : fiveK?.durationSec
-      ? pacesFrom5k(fiveK.durationSec)
-      : {
-          easy: Math.round(easyPace),
-          marathon: Math.round(easyPace - 40),
-          threshold: Math.round(easyPace - 55),
-          interval: Math.round(easyPace - 75),
-        };
-
-  if (!tenK && !fiveK) {
-    zones = {
-      easy: Math.round(easyPace),
-      marathon: Math.round(easyPace - 40),
-      threshold: Math.round(easyPace - 55),
-      interval: Math.round(easyPace - 75),
-    };
+  // Prefer the pace you actually run easy. Only fall back to race math
+  // when a recent 5K/10K looks like a real hard effort.
+  let zones = {
+    easy: Math.round(easyPace),
+    marathon: Math.round(easyPace - 40),
+    threshold: Math.round(easyPace - 55),
+    interval: Math.round(easyPace - 75),
+  };
+  if (tenK?.durationSec) {
+    zones = blendEasyFromRace(pacesFrom10k(tenK.durationSec), easyPace);
+  } else if (fiveK?.durationSec) {
+    zones = blendEasyFromRace(pacesFrom5k(fiveK.durationSec), easyPace);
   }
 
   if (avgEasyHr) zones.easyHr = avgEasyHr;
@@ -89,9 +86,40 @@ export function baselineFromActivities(
     avgHardHr,
     weeklyRunMinutes: Math.round(recentMinutes / 3),
     notes: oneGear
-      ? `Derived from ${runs.length} run activities via ${sourceLabel}. Recent runs clustered at one heart rate, so easy days use a lower cap than that average.`
-      : `Derived from ${runs.length} run activities via ${sourceLabel}.`,
+      ? `Easy pace is the median of your slower recent runs. Recent heart rates clustered together, so easy days use a lower cap than that average. Source: ${sourceLabel}.`
+      : `Easy pace is the median of your slower recent runs, not a race-pace formula. Source: ${sourceLabel}.`,
     zones,
+  };
+}
+
+function fastestRaceLike(
+  runs: GarminActivityRow[],
+  minKm: number,
+  maxKm: number,
+  typicalPace: number,
+): GarminActivityRow | undefined {
+  const candidates = runs.filter((a) => {
+    const km = a.distanceKm ?? 0;
+    if (km < minKm || km > maxKm || !a.avgPaceSecPerKm) return false;
+    const fasterThanTypical = a.avgPaceSecPerKm <= typicalPace - 20;
+    const hardHr = (a.avgHr ?? 0) >= 165;
+    return fasterThanTypical || hardHr;
+  });
+  return candidates.sort(
+    (a, b) => (a.durationSec ?? Infinity) - (b.durationSec ?? Infinity),
+  )[0];
+}
+
+function blendEasyFromRace(
+  raceZones: ReturnType<typeof pacesFrom10k>,
+  observedEasyPace: number,
+) {
+  // Keep easy close to how the athlete actually runs easy days.
+  const easy = Math.round(observedEasyPace || raceZones.easy);
+  return {
+    ...raceZones,
+    easy,
+    marathon: Math.min(raceZones.marathon, easy - 20),
   };
 }
 
