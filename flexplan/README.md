@@ -17,17 +17,24 @@ Plans stay in your browser (`localStorage`). The Personal API key lives only in 
 
 ```bash
 npm install
-npm run dev -- -H 127.0.0.1 -p 43123
+npm run dev
 ```
 
-Open [http://127.0.0.1:43123](http://127.0.0.1:43123).
+Open [http://127.0.0.1:43124](http://127.0.0.1:43124).
 
 ## Garmin Personal API
 
+The App Secret saved in chat is only for the **published** app. A local `npm run dev` server cannot see it.
+
 1. Create a key at [Garmin Connect → Personal API Token](https://connect.garmin.com/app/settings/personalApiToken).
-2. For the published app: add `GARMIN_PERSONAL_API_KEY` under [Apps → App Secrets](https://cursor.com/dashboard/apps/security/secrets) (or the secure form in chat).
-3. For local dev: put the same name in `flexplan/.env.local` (gitignored).
+2. For local dev, copy `.env.example` to `.env.local` in this folder and set:
+   ```bash
+   GARMIN_PERSONAL_API_KEY=your_key_here
+   ```
+3. Restart `npm run dev` so Next.js loads the file.
 4. In the app → **Baseline → Personal API → Sync from Garmin**.
+
+For the published app, add the same name under [Apps → App Secrets](https://cursor.com/dashboard/apps/security/secrets).
 
 ## Typical workflow
 

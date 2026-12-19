@@ -24,10 +24,10 @@ export async function syncFromPersonalApi(options?: {
         ...sample.baseline,
         source: "sample",
         notes:
-          "Sample data — set GARMIN_PERSONAL_API_KEY in App Secrets to pull your real Garmin activities.",
+          "Sample data — set GARMIN_PERSONAL_API_KEY in flexplan/.env.local (or App Secrets for the published app) to pull your real Garmin activities.",
       },
       summary:
-        "GARMIN_PERSONAL_API_KEY is not set yet. Loaded sample activities so you can keep exploring.",
+        "GARMIN_PERSONAL_API_KEY is not set on this local server yet. Loaded sample activities so you can keep exploring.",
       usingSample: true,
     };
   }

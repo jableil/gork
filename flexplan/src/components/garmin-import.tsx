@@ -76,7 +76,7 @@ export function GarminImport({ baseline, onBaseline }: GarminImportProps) {
       onBaseline(data.baseline);
       setMessage(
         data.usingSample
-          ? `${data.summary ?? "Sample data loaded."} Add your key in App Secrets to pull live activities.`
+          ? `${data.summary ?? "Sample data loaded."} Locally, put GARMIN_PERSONAL_API_KEY in flexplan/.env.local and restart npm run dev.`
           : (data.summary ?? "Synced from Garmin."),
       );
       setConfigured(!data.usingSample);
@@ -171,7 +171,7 @@ export function GarminImport({ baseline, onBaseline }: GarminImportProps) {
               ? "checking…"
               : configured
                 ? "configured"
-                : "not set yet — add it in App Secrets"}
+                : "not set yet — add GARMIN_PERSONAL_API_KEY to flexplan/.env.local, then restart the server"}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button type="button" onClick={syncFromApi} disabled={syncing}>
