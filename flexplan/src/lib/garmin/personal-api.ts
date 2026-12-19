@@ -139,12 +139,14 @@ async function fetchActivities(
 function normalizeActivity(
   raw: Record<string, unknown>,
 ): GarminActivityRow | null {
-  const typeObj = raw.activityType;
+  const typeObj = raw.activityType ?? raw.activityTypeDTO ?? raw.sportType;
   let type = "Unknown";
   if (typeof typeObj === "string") type = typeObj;
+  else if (typeof typeObj === "number") type = typeObj === 1 ? "running" : String(typeObj);
   else if (typeObj && typeof typeObj === "object") {
     const t = typeObj as Record<string, unknown>;
-    type = String(t.typeKey ?? t.typeId ?? t.name ?? "Unknown");
+    const key = t.typeKey ?? t.typeId ?? t.name;
+    type = key === 1 || key === "1" ? "running" : String(key ?? "Unknown");
   }
 
   const date = String(

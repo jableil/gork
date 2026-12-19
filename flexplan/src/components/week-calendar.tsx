@@ -3,7 +3,14 @@
 import { format } from "date-fns";
 import type { PlannedWorkout } from "@/lib/types";
 import { SPORT_LABELS } from "@/lib/types";
-import { addDays, cn, formatDuration, parseISODate } from "@/lib/utils";
+import {
+  addDays,
+  cn,
+  formatDistance,
+  formatDuration,
+  formatPace,
+  parseISODate,
+} from "@/lib/utils";
 import { sportAccent } from "@/components/sport-styles";
 
 const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -84,6 +91,12 @@ export function WeekCalendar({
                   {workout.kind === "rest"
                     ? "Recovery"
                     : formatDuration(workout.durationMin)}
+                  {workout.distanceKm
+                    ? ` · ${formatDistance(workout.distanceKm)}`
+                    : ""}
+                  {workout.targetPaceSecPerKm
+                    ? ` · ${formatPace(workout.targetPaceSecPerKm)}`
+                    : ""}
                   {workout.completed ? " · done" : ""}
                   {workout.swapNote ? " · flexed" : ""}
                 </p>

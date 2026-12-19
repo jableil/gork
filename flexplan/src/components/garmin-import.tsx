@@ -12,7 +12,7 @@ import {
   parsePacePerKm,
   parseRaceTime,
 } from "@/lib/training/paces";
-import { formatPace } from "@/lib/utils";
+import { formatDuration, formatPace } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -74,10 +74,15 @@ export function GarminImport({ baseline, onBaseline }: GarminImportProps) {
       }
       if (!data.baseline) throw new Error("No baseline returned");
       onBaseline(data.baseline);
+      const paceNote = `Week run targets now use easy ${formatPace(data.baseline.zones.easy)}${
+        data.baseline.weeklyRunMinutes
+          ? ` and about ${formatDuration(data.baseline.weeklyRunMinutes)} of recent weekly running`
+          : ""
+      }.`;
       setMessage(
         data.usingSample
-          ? `${data.summary ?? "Sample data loaded."} Locally, put GARMIN_PERSONAL_API_KEY in flexplan/.env.local and restart npm run dev.`
-          : (data.summary ?? "Synced from Garmin."),
+          ? `${data.summary ?? "Sample data loaded."} ${paceNote}`
+          : `${data.summary ?? "Synced from Garmin."} ${paceNote}`,
       );
       setConfigured(!data.usingSample);
     } catch (e) {

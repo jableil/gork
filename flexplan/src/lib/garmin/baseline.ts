@@ -7,7 +7,7 @@ export function baselineFromActivities(
   source: FitnessBaseline["source"] = "garmin-csv",
 ): FitnessBaseline {
   const runs = activities
-    .filter((a) => /run/i.test(a.type))
+    .filter((a) => isRunType(a.type))
     .filter((a) => a.distanceKm && a.durationSec)
     .sort((a, b) => parseDate(b.date) - parseDate(a.date));
 
@@ -91,6 +91,10 @@ export function baselineFromActivities(
     notes: `Derived from ${runs.length} run activities via ${sourceLabel}.`,
     zones,
   };
+}
+
+function isRunType(type: string): boolean {
+  return /run/i.test(type) || type === "1";
 }
 
 function parseDate(raw: string): number {

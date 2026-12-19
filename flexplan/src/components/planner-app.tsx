@@ -130,7 +130,7 @@ export function PlannerApp() {
           <TabsContent value="baseline">
             <GarminImport
               baseline={state.baseline}
-              onBaseline={(b) => setBaseline(b, false)}
+              onBaseline={(b) => setBaseline(b)}
             />
           </TabsContent>
           <TabsContent value="settings">

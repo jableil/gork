@@ -1,4 +1,4 @@
-import { addDays, milesToKm, toISODate } from "@/lib/utils";
+import { addDays, formatDistance, milesToKm, toISODate } from "@/lib/utils";
 import type {
   FitnessBaseline,
   LiftFocus,
@@ -24,14 +24,20 @@ export function generateWeek(
 ): PlannedWorkout[] {
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const slots: Array<PlannedWorkout | null> = Array(7).fill(null);
+  const scale = volumeScale(baseline);
 
   // 1) Long run on preferred weekend day
   const longIdx = prefs.longRunDay;
-  slots[longIdx] = makeLongRun(days[longIdx], baseline);
+  slots[longIdx] = makeLongRun(days[longIdx], baseline, scale);
 
   // 2) Quality mid-week run (Tue preferred)
   const qualityIdx = 1;
-  slots[qualityIdx] = makeQualityRun(days[qualityIdx], baseline, prefs.runDays);
+  slots[qualityIdx] = makeQualityRun(
+    days[qualityIdx],
+    baseline,
+    prefs.runDays,
+    scale,
+  );
 
   // 3) Remaining easy/recovery runs
   const runTargets = Math.min(4, Math.max(3, prefs.runDays));
@@ -40,7 +46,12 @@ export function generateWeek(
   for (const idx of preferredEasy) {
     if (runsPlaced >= runTargets) break;
     if (slots[idx]) continue;
-    slots[idx] = makeEasyRun(days[idx], baseline, runsPlaced === 2 && runTargets >= 4);
+    slots[idx] = makeEasyRun(
+      days[idx],
+      baseline,
+      runsPlaced === 2 && runTargets >= 4,
+      scale,
+    );
     runsPlaced += 1;
   }
 
@@ -132,15 +143,29 @@ function findEmptyWeekday(
   return null;
 }
 
-function makeLongRun(date: Date, baseline: FitnessBaseline): PlannedWorkout {
-  const distanceKm = milesToKm(7.5);
+function volumeScale(baseline: FitnessBaseline): number {
+  const mins = baseline.weeklyRunMinutes;
+  if (!mins || mins <= 0) return 1;
+  return Math.min(1.25, Math.max(0.65, mins / 180));
+}
+
+function scaledMiles(miles: number, scale: number): number {
+  return Math.round(miles * scale * 10) / 10;
+}
+
+function makeLongRun(
+  date: Date,
+  baseline: FitnessBaseline,
+  scale: number,
+): PlannedWorkout {
+  const miles = scaledMiles(7.5, scale);
+  const distanceKm = milesToKm(miles);
   return {
     id: uid("w"),
     date: toISODate(date),
     kind: "run",
     title: "Long run",
-    description:
-      "Steady aerobic long run (~7.5 mi). Start easy, settle into conversational pace. This is your primary endurance builder toward the half marathon — protect it when you can.",
+    description: `Steady aerobic long run (~${formatDistance(distanceKm)}). Start easy, settle into conversational pace. This is your primary endurance builder toward the half marathon — protect it when you can.`,
     durationMin: Math.round((distanceKm * baseline.zones.easy) / 60) + 5,
     intensity: "key",
     runFocus: "long",
@@ -154,8 +179,10 @@ function makeQualityRun(
   date: Date,
   baseline: FitnessBaseline,
   runDays: number,
+  scale: number,
 ): PlannedWorkout {
-  // Alternate flavor stored as tempo for endurance 10k focus
+  const miles = scaledMiles(5, scale);
+  const distanceKm = milesToKm(miles);
   const useIntervals = runDays >= 4;
   if (useIntervals) {
     return {
@@ -163,14 +190,13 @@ function makeQualityRun(
       date: toISODate(date),
       kind: "run",
       title: "Intervals — 5×3 min",
-      description:
-        "Warm up 15 min easy. 5×3 min at interval pace with 2 min jog recoveries. Cool down 10 min. Builds 10K speed without wrecking the week (~5 mi total).",
-      durationMin: 50,
+      description: `Warm up 15 min easy. 5×3 min at interval pace with 2 min jog recoveries. Cool down 10 min. Builds 10K speed without wrecking the week (~${formatDistance(distanceKm)} total).`,
+      durationMin: Math.max(40, Math.round((distanceKm * baseline.zones.easy) / 60)),
       intensity: "hard",
       runFocus: "intervals",
       targetPaceSecPerKm: baseline.zones.interval,
       targetHr: baseline.zones.thresholdHr,
-      distanceKm: milesToKm(5),
+      distanceKm,
     };
   }
   return {
@@ -178,14 +204,13 @@ function makeQualityRun(
     date: toISODate(date),
     kind: "run",
     title: "Tempo run",
-    description:
-      "Warm up 12 min. 20–25 min continuous at threshold / comfortably hard. Cool down 10 min. Anchors 10K fitness (~5 mi total).",
-    durationMin: 50,
+    description: `Warm up 12 min. 20–25 min continuous at threshold / comfortably hard. Cool down 10 min. Anchors 10K fitness (~${formatDistance(distanceKm)} total).`,
+    durationMin: Math.max(40, Math.round((distanceKm * baseline.zones.easy) / 60)),
     intensity: "hard",
     runFocus: "tempo",
     targetPaceSecPerKm: baseline.zones.threshold,
     targetHr: baseline.zones.thresholdHr,
-    distanceKm: milesToKm(5),
+    distanceKm,
   };
 }
 
@@ -193,16 +218,18 @@ function makeEasyRun(
   date: Date,
   baseline: FitnessBaseline,
   recovery: boolean,
+  scale: number,
 ): PlannedWorkout {
-  const distanceKm = milesToKm(recovery ? 3 : 4.5);
+  const miles = scaledMiles(recovery ? 3 : 4.5, scale);
+  const distanceKm = milesToKm(miles);
   return {
     id: uid("w"),
     date: toISODate(date),
     kind: "run",
     title: recovery ? "Recovery jog" : "Easy run",
     description: recovery
-      ? "Very easy (~3 mi). If legs are heavy from lifting or life, keep it short or swap to easy bike/row."
-      : "Zone 2 aerobic run (~4.5 mi). Nose-breathing effort. This is flex-friendly if surf/ski conditions are good.",
+      ? `Very easy (~${formatDistance(distanceKm)}). If legs are heavy from lifting or life, keep it short or swap to easy bike/row.`
+      : `Zone 2 aerobic run (~${formatDistance(distanceKm)}). Nose-breathing effort. This is flex-friendly if surf/ski conditions are good.`,
     durationMin: Math.round((distanceKm * baseline.zones.easy) / 60),
     intensity: recovery ? "recovery" : "easy",
     runFocus: recovery ? "recovery" : "easy",
@@ -238,6 +265,40 @@ function makeRest(date: Date): PlannedWorkout {
     durationMin: 0,
     intensity: "recovery",
   };
+}
+
+/** Update run targets on the current week without wiping flex swaps or completed days. */
+export function retargetWorkouts(
+  workouts: PlannedWorkout[],
+  baseline: FitnessBaseline,
+): PlannedWorkout[] {
+  return workouts.map((w) => {
+    if (w.completed || w.kind !== "run") return w;
+    const pace =
+      w.runFocus === "intervals"
+        ? baseline.zones.interval
+        : w.runFocus === "tempo" || w.runFocus === "race-pace"
+          ? baseline.zones.threshold
+          : baseline.zones.easy;
+    const hr =
+      w.runFocus === "intervals" || w.runFocus === "tempo"
+        ? baseline.zones.thresholdHr
+        : baseline.zones.easyHr;
+    const durationMin =
+      w.distanceKm && pace
+        ? Math.round((w.distanceKm * pace) / 60) + (w.runFocus === "long" ? 5 : 0)
+        : w.durationMin;
+    return {
+      ...w,
+      targetPaceSecPerKm: pace,
+      targetHr: hr,
+      durationMin,
+    };
+  });
+}
+
+export function weekWasCustomized(workouts: PlannedWorkout[]): boolean {
+  return workouts.some((w) => Boolean(w.completed || w.swapNote));
 }
 
 export function weekSummary(workouts: PlannedWorkout[]) {

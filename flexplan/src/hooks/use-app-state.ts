@@ -14,7 +14,12 @@ import {
   loadState,
   saveState,
 } from "@/lib/storage";
-import { generateWeek, weekSummary } from "@/lib/training/generator";
+import {
+  generateWeek,
+  retargetWorkouts,
+  weekSummary,
+  weekWasCustomized,
+} from "@/lib/training/generator";
 import { applySwap, markCompleted } from "@/lib/training/swaps";
 import { addDays, parseISODate, startOfWeek, toISODate } from "@/lib/utils";
 
@@ -90,34 +95,19 @@ export function useAppState() {
     [update],
   );
 
-  const setBaseline = useCallback(
-    (baseline: FitnessBaseline, regenerateWeek = true) => {
-      update((prev) => ({
-        ...prev,
-        baseline,
-        workouts: regenerateWeek
-          ? generateWeek(parseISODate(prev.weekStart), prev.preferences, baseline)
-          : prev.workouts.map((w) =>
-              w.kind === "run" && w.targetPaceSecPerKm
-                ? {
-                    ...w,
-                    targetPaceSecPerKm:
-                      w.runFocus === "intervals"
-                        ? baseline.zones.interval
-                        : w.runFocus === "tempo"
-                          ? baseline.zones.threshold
-                          : baseline.zones.easy,
-                    targetHr:
-                      w.runFocus === "intervals" || w.runFocus === "tempo"
-                        ? baseline.zones.thresholdHr
-                        : baseline.zones.easyHr,
-                  }
-                : w,
-            ),
-      }));
-    },
-    [update],
-  );
+  const setBaseline = useCallback((baseline: FitnessBaseline) => {
+    update((prev) => ({
+      ...prev,
+      baseline,
+      workouts: weekWasCustomized(prev.workouts)
+        ? retargetWorkouts(prev.workouts, baseline)
+        : generateWeek(
+            parseISODate(prev.weekStart),
+            prev.preferences,
+            baseline,
+          ),
+    }));
+  }, [update]);
 
   const updateWorkout = useCallback(
     (id: string, patch: Partial<PlannedWorkout>) => {
